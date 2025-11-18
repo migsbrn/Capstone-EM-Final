@@ -283,6 +283,45 @@ class _LearnColorsState extends State<LearnColors>
     );
   }
 
+  Widget _buildBackButton(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmall = screenWidth < 400;
+    final isMedium = screenWidth >= 400 && screenWidth < 800;
+
+    final double backButtonHeight = isSmall ? 50.0 : 60.0;
+    final double backButtonWidth = isSmall ? 140.0 : 180.0;
+    final double backButtonFont = isSmall ? 20.0 : (isMedium ? 22.0 : 25.0);
+
+    return Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        height: backButtonHeight,
+        width: backButtonWidth,
+        child: ElevatedButton(
+          onPressed: () => Navigator.pop(context),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF648BA2),
+            padding: EdgeInsets.symmetric(
+              vertical: isSmall ? 12 : 15,
+              horizontal: isSmall ? 16 : 20,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            'Go Back',
+            style: TextStyle(
+              fontSize: backButtonFont,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = items[currentIndex];
@@ -312,7 +351,70 @@ class _LearnColorsState extends State<LearnColors>
             _buildTitle(context),
             const SizedBox(height: 20),
             _buildContentCard(context, item),
-            const SizedBox(height: 30),
+            ResponsiveSpacing(mobileSpacing: 30),
+            _buildNavigationButtons(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabletLayout(BuildContext context, Map<String, dynamic> item) {
+    return SingleChildScrollView(
+      child: Padding(
+        padding: ResponsiveUtils.getResponsivePadding(context),
+        child: Column(
+          children: [
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildBackButton(context),
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildTitle(context),
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildContentCard(context, item),
+            ResponsiveSpacing(mobileSpacing: 30),
+            _buildNavigationButtons(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopLayout(BuildContext context, Map<String, dynamic> item) {
+    return SingleChildScrollView(
+      child: Padding(
+        padding: ResponsiveUtils.getResponsivePadding(context),
+        child: Column(
+          children: [
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildBackButton(context),
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildTitle(context),
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildContentCard(context, item),
+            ResponsiveSpacing(mobileSpacing: 30),
+            _buildNavigationButtons(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLargeDesktopLayout(
+    BuildContext context,
+    Map<String, dynamic> item,
+  ) {
+    return SingleChildScrollView(
+      child: Padding(
+        padding: ResponsiveUtils.getResponsivePadding(context),
+        child: Column(
+          children: [
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildBackButton(context),
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildTitle(context),
+            ResponsiveSpacing(mobileSpacing: 20),
+            _buildContentCard(context, item),
+            ResponsiveSpacing(mobileSpacing: 30),
             _buildNavigationButtons(context),
           ],
         ),
@@ -327,18 +429,20 @@ class _LearnColorsState extends State<LearnColors>
         onPressed: () => Navigator.pop(context),
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF648BA2),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          padding: ResponsiveUtils.getResponsivePadding(context),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(
+              ResponsiveUtils.getResponsiveBorderRadius(context, mobile: 12),
+            ),
           ),
         ),
-        child: const Text(
+        child: ResponsiveText(
           'Go Back',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-            fontSize: 20,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          mobileFontSize: 18,
+          tabletFontSize: 20,
+          desktopFontSize: 22,
+          largeDesktopFontSize: 24,
         ),
       ),
     );
@@ -348,11 +452,11 @@ class _LearnColorsState extends State<LearnColors>
     return const Center(
       child: Text(
         'Learn the Colors',
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF4A4E69),
-          fontSize: 36,
-        ),
+        style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4A4E69)),
+        mobileFontSize: 28,
+        tabletFontSize: 32,
+        desktopFontSize: 36,
+        largeDesktopFontSize: 40,
       ),
     );
   }
@@ -384,8 +488,15 @@ class _LearnColorsState extends State<LearnColors>
       },
       child: Container(
         key: ValueKey<int>(currentIndex),
-        width: screenWidth * 0.9,
-        padding: const EdgeInsets.all(24),
+        width:
+            ResponsiveUtils.isSmallScreen(context)
+                ? MediaQuery.of(context).size.width * 0.9
+                : ResponsiveUtils.getResponsiveIconSize(context, mobile: 600),
+        height:
+            ResponsiveUtils.isSmallScreen(context)
+                ? MediaQuery.of(context).size.width * 0.9
+                : ResponsiveUtils.getResponsiveIconSize(context, mobile: 600),
+        padding: ResponsiveUtils.getResponsivePadding(context),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -409,15 +520,22 @@ class _LearnColorsState extends State<LearnColors>
                   style: const TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF4A4E69),
+                    color: const Color(0xFF4A4E69),
                   ),
+                  mobileFontSize: 24,
+                  tabletFontSize: 28,
+                  desktopFontSize: 32,
+                  largeDesktopFontSize: 36,
                 ),
                 const SizedBox(width: 16),
                 IconButton(
                   icon: const Icon(
                     Icons.volume_up,
-                    size: 40,
                     color: Color(0xFF648BA2),
+                    mobileSize: 32,
+                    tabletSize: 36,
+                    desktopSize: 40,
+                    largeDesktopSize: 44,
                   ),
                   onPressed: _speakContent,
                 ),
@@ -430,14 +548,35 @@ class _LearnColorsState extends State<LearnColors>
               borderRadius: BorderRadius.circular(16),
               child: Image.asset(
                 item['image'],
-                height: imageHeight,
-                width: imageWidth,
+                height:
+                    ResponsiveUtils.isSmallScreen(context)
+                        ? ResponsiveUtils.getResponsiveIconSize(
+                          context,
+                          mobile: 200,
+                        )
+                        : ResponsiveUtils.getResponsiveIconSize(
+                          context,
+                          mobile: 350,
+                        ),
+                width:
+                    ResponsiveUtils.isSmallScreen(context)
+                        ? ResponsiveUtils.getResponsiveIconSize(
+                          context,
+                          mobile: 200,
+                        )
+                        : ResponsiveUtils.getResponsiveIconSize(
+                          context,
+                          mobile: 400,
+                        ),
                 fit: BoxFit.cover,
                 errorBuilder:
-                    (_, __, ___) => const Icon(
+                    (_, __, ___) => ResponsiveIcon(
                       Icons.broken_image,
                       color: Colors.red,
-                      size: 80,
+                      mobileSize: 60,
+                      tabletSize: 70,
+                      desktopSize: 80,
+                      largeDesktopSize: 90,
                     ),
               ),
             ),
@@ -447,11 +586,14 @@ class _LearnColorsState extends State<LearnColors>
             if (item['type'] == 'example') ...[
               Text(
                 item['description'],
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
                   color: Color(0xFF4A4E69),
                 ),
+                mobileFontSize: 16,
+                tabletFontSize: 18,
+                desktopFontSize: 20,
+                largeDesktopFontSize: 22,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
@@ -478,7 +620,11 @@ class _LearnColorsState extends State<LearnColors>
           ),
           child: const Text(
             'Previous',
-            style: TextStyle(fontSize: 22, color: Colors.white),
+            style: TextStyle(color: Colors.white),
+            mobileFontSize: 16,
+            tabletFontSize: 18,
+            desktopFontSize: 20,
+            largeDesktopFontSize: 22,
           ),
         ),
         const SizedBox(width: 20),
@@ -493,7 +639,11 @@ class _LearnColorsState extends State<LearnColors>
           ),
           child: const Text(
             'Next',
-            style: TextStyle(fontSize: 22, color: Colors.white),
+            style: TextStyle(color: Colors.white),
+            mobileFontSize: 16,
+            tabletFontSize: 18,
+            desktopFontSize: 20,
+            largeDesktopFontSize: 22,
           ),
         ),
       ],
