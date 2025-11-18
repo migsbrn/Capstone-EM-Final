@@ -235,7 +235,14 @@ flutter:
     - assets/lrn_reading.png
     - assets/lrn_sounds.png
     - assets/lrn_activity.png
-    - assets/lrn_daily.png 
+    - assets/lrn_daily.png
+    - assets/car.jpg
+    - assets/bike.jpg
+    - assets/phone.jpg
+    - assets/siren.jpg
+    - assets/cow.jpg
+    - assets/bird.jpg
+    - assets/chicken.jpg
 
     # ✅ Audio assets
     - assets/sound/dog_bark.mp3
@@ -245,6 +252,11 @@ flutter:
     - assets/sound/success.mp3
     - assets/sound/error.mp3
     - assets/sound/start.mp3
+    - assets/sound/meowing-cat.mp3
+    - assets/sound/car-horn.mp3
+    - assets/sound/bike-bell.mp3
+    - assets/sound/phone-ring.mp3
+    - assets/sound/siren.mp3
 
     # ✅ Video assets
     - assets/videos/drinking.mp4
@@ -252,12 +264,15 @@ flutter:
     - assets/videos/wake.mp4
     - assets/videos/wash.mp4
     - assets/videos/watering.mp4
+    - assets/videos/dog.mp4
+    - assets/videos/cat.mp4
+    - assets/videos/bird.mp4
+    - assets/videos/horse1.mp4
 
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/EM-LOGO.png"
-
 
   fonts:
     - family: Poppins
