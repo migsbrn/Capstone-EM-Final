@@ -199,130 +199,30 @@ class _LetterTracingGameState extends State<LetterTracingGame>
 
   // --- Strict Tracing Validation Logic ---
   bool _validateLetterTrace(List<Offset> points, String letter) {
-    final box =
-        _signaturePadKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) {
-      print('❌ Signature pad size is unknown.');
-      return false; // Cannot validate without context, return false for safety
-    }
+  final box = _signaturePadKey.currentContext?.findRenderObject() as RenderBox?;
+  if (box == null || points.length < 20) return false;
 
-    final Size canvasSize = box.size;
+  final Size canvasSize = box.size;
 
-    // 1. Min points check (basic scribble check)
-    const int minPoints = 30; // Increased minimum points for a proper trace
-    if (points.length < minPoints) {
-      print('❌ Too few points: ${points.length} (Min: $minPoints)');
-      return false;
-    }
+  // normalize user drawing
+  List<Offset> user = _normalizePoints(points, canvasSize);
 
-    // 2. Load Checkpoints for the target letter
-    final List<List<Offset>> checkpoints = _getLetterCheckpoints(
-      letter,
-      canvasSize,
-    );
+  // resample to fixed number of points
+  user = _resample(user, 64);
 
-    if (checkpoints.isEmpty) {
-      // If checkpoints aren't defined, fall back to simple length/coverage but log a warning.
-      print('⚠️ Checkpoints not defined for $letter. Using basic validation.');
-      return true; // Assume true if the letter logic hasn't been implemented yet.
-    }
+  // get template path
+  List<Offset> template = _getTemplatePath(letter);
+  if (template.isEmpty) return true;
 
-    // 3. Sequential Checkpoint Passage Validation
-    int currentCheckpointIndex = 0;
-    const double hitRadius =
-        25.0; // Tolerance in pixels for hitting a checkpoint
+  template = _resample(template, 64);
 
-    for (var point in points) {
-      if (currentCheckpointIndex < checkpoints.length) {
-        final expectedPoint =
-            checkpoints[currentCheckpointIndex][0]; // Assuming one point per segment start
+  double error = _pathDistance(user, template);
 
-        // Check if the drawn point is within the hit radius of the *next* expected checkpoint
-        if ((point - expectedPoint).distance < hitRadius) {
-          print('✅ Hit Checkpoint $currentCheckpointIndex');
-          currentCheckpointIndex++; // Move to the next checkpoint
-        }
-      }
-    }
+  print("LETTER $letter ERROR: $error");
 
-    // A valid trace must hit a significant number of the checkpoints sequentially
-    const double requiredCoverageRatio = 0.8; // Must hit 80% of the checkpoints
-    final bool passedSequentialCheck =
-        currentCheckpointIndex >= checkpoints.length * requiredCoverageRatio;
+  return error < 0.28;
+}
 
-    if (passedSequentialCheck) {
-      print(
-        '✅ Sequential check passed. Hit $currentCheckpointIndex out of ${checkpoints.length} required segments.',
-      );
-      return true;
-    } else {
-      print(
-        '❌ Sequential check failed. Hit $currentCheckpointIndex out of ${checkpoints.length} required segments.',
-      );
-      return false;
-    }
-  }
-
-  // Helper to define normalized points for each letter based on the canvas size.
-  // NOTE: For a complete solution, this needs to define the path for all 26 letters (A-Z).
-  List<List<Offset>> _getLetterCheckpoints(String letter, Size canvasSize) {
-    // Normalization factors (0.0 to 1.0) multiplied by canvasSize to get absolute coordinates
-    double w = canvasSize.width;
-    double h = canvasSize.height;
-
-    switch (letter) {
-      case 'A':
-        return [
-          // Segment 1: Bottom left to Top center (Left slant)
-          [Offset(w * 0.2, h * 0.9)],
-          [Offset(w * 0.5, h * 0.1)],
-          // Segment 2: Top center to Bottom right (Right slant)
-          [Offset(w * 0.8, h * 0.9)],
-          // Segment 3: Cross bar (Middle left to Middle right)
-          [Offset(w * 0.3, h * 0.6)],
-          [Offset(w * 0.7, h * 0.6)],
-        ];
-      case 'B':
-        return [
-          // Segment 1: Top to Bottom (Vertical line)
-          [Offset(w * 0.2, h * 0.1)],
-          [Offset(w * 0.2, h * 0.5)],
-          [Offset(w * 0.2, h * 0.9)],
-          // Segment 2: Top hump (Start top, curve to middle)
-          [Offset(w * 0.5, h * 0.1)],
-          [Offset(w * 0.7, h * 0.3)],
-          [Offset(w * 0.2, h * 0.5)],
-          // Segment 3: Bottom hump (Curve to bottom)
-          [Offset(w * 0.7, h * 0.7)],
-          [Offset(w * 0.2, h * 0.9)],
-        ];
-      case 'C':
-        return [
-          // Segment 1: Top right to middle left to bottom right (C-curve)
-          [Offset(w * 0.7, h * 0.1)],
-          [Offset(w * 0.3, h * 0.3)],
-          [Offset(w * 0.2, h * 0.5)],
-          [Offset(w * 0.3, h * 0.7)],
-          [Offset(w * 0.7, h * 0.9)],
-        ];
-      case 'D':
-        return [
-          // Segment 1: Top to Bottom (Vertical line)
-          [Offset(w * 0.2, h * 0.1)],
-          [Offset(w * 0.2, h * 0.9)],
-          // Segment 2: The bow (Top to bottom curve)
-          [Offset(w * 0.6, h * 0.1)],
-          [Offset(w * 0.8, h * 0.5)],
-          [Offset(w * 0.6, h * 0.9)],
-          [Offset(w * 0.2, h * 0.9)],
-        ];
-      // Add checkpoints for all other letters (E, F, G, ...)
-      default:
-        // For unsupported letters, return an empty list.
-        return [];
-    }
-  }
-  // --- END Strict Validation Logic ---
 
   void _onNextLetter() {
     // If the user skips, we treat it as an untraced letter.
@@ -517,9 +417,256 @@ class _LetterTracingGameState extends State<LetterTracingGame>
           ),
     );
   }
+// ================= PATH MATCHING ALGORITHM =================
+
+List<Offset> _normalizePoints(List<Offset> pts, Size size) {
+
+  List<Offset> normalized =
+      pts.map((p) => Offset(p.dx / size.width, p.dy / size.height)).toList();
+
+  double minX = normalized.first.dx;
+  double maxX = normalized.first.dx;
+  double minY = normalized.first.dy;
+  double maxY = normalized.first.dy;
+
+  for (final p in normalized) {
+    if (p.dx < minX) minX = p.dx;
+    if (p.dx > maxX) maxX = p.dx;
+    if (p.dy < minY) minY = p.dy;
+    if (p.dy > maxY) maxY = p.dy;
+  }
+
+  double width = maxX - minX;
+  double height = maxY - minY;
+
+  if (width == 0 || height == 0) return normalized;
+
+  return normalized.map((p) {
+    double x = (p.dx - minX) / width;
+    double y = (p.dy - minY) / height;
+    return Offset(x, y);
+  }).toList();
+}
+
+
+List<Offset> _resample(List<Offset> points, int targetCount) {
+  if (points.length < 2) return points;
+
+  double pathLength = 0;
+  for (int i = 1; i < points.length; i++) {
+    pathLength += (points[i] - points[i - 1]).distance;
+  }
+
+  double interval = pathLength / (targetCount - 1);
+  double D = 0;
+
+  List<Offset> newPoints = [points.first];
+
+  for (int i = 1; i < points.length; i++) {
+    double d = (points[i] - points[i - 1]).distance;
+    if ((D + d) >= interval) {
+      double t = (interval - D) / d;
+      Offset newPoint = Offset(
+        points[i - 1].dx + t * (points[i].dx - points[i - 1].dx),
+        points[i - 1].dy + t * (points[i].dy - points[i - 1].dy),
+      );
+      newPoints.add(newPoint);
+      points.insert(i, newPoint);
+      D = 0;
+    } else {
+      D += d;
+    }
+  }
+
+  while (newPoints.length < targetCount) {
+    newPoints.add(points.last);
+  }
+
+  return newPoints;
+}
+
+double _pathDistance(List<Offset> a, List<Offset> b) {
+  double total = 0;
+  for (int i = 0; i < a.length; i++) {
+    total += (a[i] - b[i]).distance;
+  }
+  return total / a.length;
+}
+
+List<Offset> _getTemplatePath(String letter) {
+  switch (letter) {
+
+    case 'A':
+      return [
+        Offset(.30,.90), Offset(.50,.10), Offset(.70,.90),
+        Offset(.45,.55), Offset(.55,.55)
+      ];
+
+    case 'B':
+      return [
+        Offset(.30,.10), Offset(.30,.90),
+        Offset(.60,.25), Offset(.60,.50), Offset(.60,.75),
+        Offset(.30,.50)
+      ];
+
+    case 'C':
+      return [
+        Offset(.75,.20), Offset(.60,.10), Offset(.40,.15),
+        Offset(.25,.40), Offset(.25,.60), Offset(.40,.85),
+        Offset(.60,.90), Offset(.75,.80)
+      ];
+
+    case 'D':
+      return [
+        Offset(.30,.10), Offset(.30,.90),
+        Offset(.65,.25), Offset(.65,.75), Offset(.30,.90)
+      ];
+
+    case 'E':
+      return [
+        Offset(.70,.10), Offset(.30,.10), Offset(.30,.90),
+        Offset(.70,.90), Offset(.30,.50), Offset(.60,.50)
+      ];
+
+    case 'F':
+      return [
+        Offset(.30,.10), Offset(.30,.90),
+        Offset(.70,.10), Offset(.30,.50), Offset(.60,.50)
+      ];
+
+    case 'G':
+      return [
+        Offset(.75,.25), Offset(.60,.10), Offset(.40,.15),
+        Offset(.25,.40), Offset(.25,.65), Offset(.40,.85),
+        Offset(.60,.90), Offset(.75,.75), Offset(.55,.75)
+      ];
+
+    case 'H':
+      return [
+        Offset(.30,.10), Offset(.30,.90),
+        Offset(.70,.10), Offset(.70,.90),
+        Offset(.30,.50), Offset(.70,.50)
+      ];
+
+    case 'I':
+      return [
+        Offset(.50,.10), Offset(.50,.90)
+      ];
+
+    case 'J':
+      return [
+        Offset(.70,.10), Offset(.70,.75),
+        Offset(.55,.90), Offset(.35,.85)
+      ];
+
+    case 'K':
+      return [
+        Offset(.30,.10), Offset(.30,.90),
+        Offset(.70,.10), Offset(.30,.50), Offset(.70,.90)
+      ];
+
+    case 'L':
+      return [
+        Offset(.30,.10), Offset(.30,.90), Offset(.75,.90)
+      ];
+
+    case 'M':
+      return [
+        Offset(.25,.90), Offset(.25,.10),
+        Offset(.50,.55),
+        Offset(.75,.10), Offset(.75,.90)
+      ];
+
+    case 'N':
+      return [
+        Offset(.30,.90), Offset(.30,.10),
+        Offset(.70,.90), Offset(.70,.10)
+      ];
+
+    case 'O':
+      return [
+        Offset(.50,.10), Offset(.70,.20), Offset(.75,.50),
+        Offset(.70,.80), Offset(.50,.90), Offset(.30,.80),
+        Offset(.25,.50), Offset(.30,.20), Offset(.50,.10)
+      ];
+
+    case 'P':
+      return [
+        Offset(.30,.90), Offset(.30,.10),
+        Offset(.65,.20), Offset(.65,.45), Offset(.30,.50)
+      ];
+
+    case 'Q':
+      return [
+        Offset(.50,.10), Offset(.70,.20), Offset(.75,.50),
+        Offset(.70,.80), Offset(.50,.90), Offset(.30,.80),
+        Offset(.25,.50), Offset(.30,.20), Offset(.50,.10),
+        Offset(.60,.75), Offset(.75,.90)
+      ];
+
+    case 'R':
+      return [
+        Offset(.30,.90), Offset(.30,.10),
+        Offset(.65,.20), Offset(.65,.45), Offset(.30,.50),
+        Offset(.65,.90)
+      ];
+
+    case 'S':
+      return [
+        Offset(.70,.20), Offset(.50,.10), Offset(.30,.20),
+        Offset(.60,.50), Offset(.30,.80), Offset(.50,.90), Offset(.70,.80)
+      ];
+
+    case 'T':
+      return [
+        Offset(.20,.10), Offset(.80,.10),
+        Offset(.50,.10), Offset(.50,.90)
+      ];
+
+    case 'U':
+      return [
+        Offset(.30,.10), Offset(.30,.75),
+        Offset(.50,.90), Offset(.70,.75), Offset(.70,.10)
+      ];
+
+    case 'V':
+      return [
+        Offset(.30,.10), Offset(.50,.90), Offset(.70,.10)
+      ];
+
+    case 'W':
+      return [
+        Offset(.20,.10), Offset(.35,.90),
+        Offset(.50,.40), Offset(.65,.90),
+        Offset(.80,.10)
+      ];
+
+    case 'X':
+      return [
+        Offset(.30,.10), Offset(.70,.90),
+        Offset(.70,.10), Offset(.30,.90)
+      ];
+
+    case 'Y':
+      return [
+        Offset(.30,.10), Offset(.50,.50), Offset(.70,.10),
+        Offset(.50,.50), Offset(.50,.90)
+      ];
+
+    case 'Z':
+      return [
+        Offset(.30,.10), Offset(.75,.10),
+        Offset(.30,.90), Offset(.75,.90)
+      ];
+
+    default:
+      return [];
+  }
+}
+
 
   @override
-  void dispose() {
+void dispose() {
     _signatureController.dispose();
     _flutterTts.stop();
     _confettiController.dispose();
