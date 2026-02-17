@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'adaptive_assessment_system.dart';
 import 'memory_retention_system.dart';
 import 'gamification_system.dart';
+import 'GamesLandingPage.dart';
 
 class MatchSoundPage extends StatefulWidget {
   final String nickname;
@@ -446,28 +447,34 @@ class _MatchSoundPageState extends State<MatchSoundPage>
                   ),
                   SizedBox(height: screenHeight * 0.03),
                   ElevatedButton(
-                    onPressed: () {
-                      _stopAllAudio();
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF648BA2),
-                      padding: EdgeInsets.symmetric(
-                        vertical: screenHeight * 0.022,
-                        horizontal: screenWidth * 0.08,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      "Back to Games",
-                      style: TextStyle(
-                        fontSize: screenWidth * 0.05,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+  onPressed: () {
+    _stopAllAudio();
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GamesLandingPage(nickname: widget.nickname),
+      ),
+    );
+  },
+  style: ElevatedButton.styleFrom(
+    backgroundColor: const Color(0xFF648BA2),
+    padding: EdgeInsets.symmetric(
+      vertical: MediaQuery.of(context).size.height * 0.022,
+      horizontal: MediaQuery.of(context).size.width * 0.08,
+    ),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    ),
+  ),
+  child: Text(
+    "Back to Games",
+    style: TextStyle(
+      fontSize: MediaQuery.of(context).size.width * 0.05,
+      color: Colors.white,
+    ),
+  ),
+),
+
                 ],
               ),
             ),
